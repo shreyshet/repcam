@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>RepCam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1020;--card:#141b2e;--line:#26304a;--ink:#f3f6fb;--mute:#93a0b8;--a1:#12d6ff;--a2:#1557ff;--ok:#2ee59d;--warn:#ffb020}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+h1,h2,.num{font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+.btn{border:0;border-radius:999px;padding:12px 20px;min-height:48px;background:linear-gradient(90deg,var(--a1),var(--a2));color:#fff;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--card);border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--a1);outline-offset:2px}
+.screen{display:none}.screen.on{display:block}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select{background:#0e1426;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(135deg,var(--a1),var(--a2));padding:calc(env(safe-area-inset-top) + 28px) 0 30px}
+.hero h1{font-size:52px}
+.hero p{margin:6px 0 0;max-width:34ch;font-weight:600;opacity:.92}
+.day{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.day h2{font-size:30px}.day p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.sec{margin:28px 0 8px;font-weight:700}
+.set{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.set input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--a1)}
+.set input[type=number]{width:90px}
+.note{color:var(--mute);font-size:14px;margin:16px 0 40px}
+</style>
+<section id="home" class="screen on">
+  <div class="hero"><div class="wrap">
+    <h1>RepCam</h1>
+    <p>Prop your phone up, press Start, and it counts your reps out loud using the camera.</p>
+  </div></div>
+  <div class="wrap">
+    <div id="days"></div>
+    <button class="btn ghost" id="addDay">+ New day</button>
+    <div class="sec">Settings</div>
+    <div class="set">
+      <label for="sRest">Rest between exercises (seconds)<input id="sRest" type="number" min="3" max="120" inputmode="numeric"></label>
+      <label for="sVoice">Count out loud<input id="sVoice" type="checkbox"></label>
+      <label for="sCam">Camera<select id="sCam"><option value="user">Front (selfie)</option><option value="environment">Back</option></select></label>
+      <label for="sStrict">Pause hold timer when form is off<input id="sStrict" type="checkbox"></label>
+    </div>
+    <p class="note">Everything runs on your phone; video never leaves it. Auto-counting needs your whole body in the frame and decent light. You can always tap the big number to add a rep yourself.</p>
+  </div>
+</section>
+
+<style>
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 0 10px}
+.bar .wrap{display:flex;gap:8px;align-items:center}
+.bar input{flex:1;font-weight:700}
+.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0;display:grid;gap:8px}
+.it .name{width:100%;font-weight:600}
+.it input[type=number]{width:84px}
+.tag{font-size:13px;padding:4px 10px;border-radius:999px;background:#12d6ff1f;color:var(--a1);font-weight:600}
+.tag.t{background:#ffffff14;color:var(--mute)}
+.mini{background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+.mini.del{color:#ff7a85}
+</style>
+<section id="edit" class="screen">
+  <div class="bar"><div class="wrap">
+    <button class="mini" id="edBack">Back</button>
+    <input id="edName" aria-label="Day name">
+    <button class="btn" id="edSave">Save</button>
+  </div></div>
+  <div class="wrap">
+    <div id="edList"></div>
+    <div class="row" style="margin:10px 0 40px">
+      <button class="btn ghost" id="edAdd">+ Add exercise</button>
+      <button class="mini del" id="edDel">Delete this day</button>
+    </div>
+  </div>
+  <datalist id="exl"></datalist>
+</section>
+
+<style>
+#work{position:fixed;inset:0;background:#000;flex-direction:column}
+#work.on{display:flex}
+.stage{position:relative;flex:1;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mir video,.mir canvas{transform:scaleX(-1)}
+.top{position:absolute;inset:0 0 auto;padding:calc(env(safe-area-inset-top) + 10px) 14px 36px;background:linear-gradient(#000d,#0000);display:flex;gap:12px;align-items:flex-start}
+.top .t1{flex:1}
+.top h2{font-size:30px}
+.top p{margin:2px 0 0;color:#cfd6e4;font-size:14px}
+.x{background:#ffffff22;border:0;border-radius:999px;width:44px;height:44px;font-size:22px;cursor:pointer}
+.status{position:absolute;left:16px;right:16px;top:45%;text-align:center;font-weight:600;text-shadow:0 1px 6px #000}
+.hud{position:absolute;inset:auto 0 0;padding:50px 16px 14px;background:linear-gradient(#0000,#000e);text-align:center}
+.lbl{font-weight:700;color:var(--a1);letter-spacing:.02em}
+.big{font-size:min(32vw,150px);cursor:pointer;user-select:none;transition:transform .15s}
+.big small{font-size:.4em;color:var(--mute)}
+.big.pop{transform:scale(1.12);color:var(--ok)}
+.sub{color:#cfd6e4;font-size:15px;min-height:22px}
+.chip{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;font-weight:600;background:#2ee59d26;color:var(--ok);max-width:100%}
+.chip.bad{background:#ffb02026;color:var(--warn)}
+.chip:empty{display:none}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+.ctl button{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.ctl button.main{background:linear-gradient(90deg,var(--a1),var(--a2));border:0}
+</style>
+<section id="work" class="screen">
+  <div class="stage" id="stage">
+    <video id="vid" playsinline muted autoplay></video>
+    <canvas id="cv"></canvas>
+    <div class="top">
+      <div class="t1"><h2 id="wName"></h2><p id="wTip"></p></div>
+      <button class="x" id="wClose" aria-label="End workout">×</button>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="hud">
+      <div class="lbl" id="wLbl"></div>
+      <div class="big num" id="wBig" role="button" aria-label="Tap to add a rep"></div>
+      <div class="sub" id="wSub"></div>
+      <div class="chip" id="wForm"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <button id="cPrev">Back</button>
+    <button id="cMinus">−1</button>
+    <button id="cPause" class="main">Pause</button>
+    <button id="cSkip">Skip</button>
+  </div>
+</section>
+
+<style>
+.res{padding:calc(env(safe-area-inset-top) + 28px) 0 40px}
+.res h1{font-size:52px}
+.r{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.r b{font-family:'Barlow Condensed',sans-serif;font-size:22px}
+.r .hit{color:var(--ok)}
+</style>
+<section id="done" class="screen">
+  <div class="wrap res">
+    <h1 id="dTitle">Workout done</h1>
+    <p id="dSub" style="color:var(--mute)"></p>
+    <div id="dList"></div>
+    <button class="btn" id="dHome" style="margin-top:20px">Back to days</button>
+  </div>
+</section>
+
+<script type="module">
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K=n=>String(n).toLowerCase().replace(/[^a-z]/g,'');
+
+/* ---------- your plan (from the screenshots) ---------- */
+const R=(n,r)=>({n,reps:r}), T=(n,s)=>({n,sec:s});
+const DEFAULT=[
+ {name:'Day 1',items:[T('Jumping Jacks',20),R('Incline Push-Ups',8),R('Knee Push-Ups',6),R('Push-Ups',4),R('Wide Arm Push-Ups',4),R('Incline Push-Ups',8),R('Knee Push-Ups',6),R('Push-Ups',4),R('Wide Arm Push-Ups',4),T('Cobra Stretch',20),T('Chest Stretch',20)]},
+ {name:'Day 2',items:[T('Jumping Jacks',30),R('Abdominal Crunches',8),R('Russian Twist',10),R('Mountain Climber',10),R('Heel Touch',14),R('Leg Raises',10),T('Plank',26),R('Abdominal Crunches',8),R('Russian Twist',10),R('Mountain Climber',10),R('Heel Touch',14),R('Leg Raises',10),T('Plank',20),T('Cobra Stretch',30),T('Spine Lumbar Twist Stretch Left',30),T('Spine Lumbar Twist Stretch Right',30)]},
+ {name:'Day 3',items:[T('Jumping Jacks',30),R('Arm Raises',16),R('Rhomboid Pulls',14),R('Side Arm Raise',16),R('Knee Push-Ups',14),R('Inchworms',10),T('Side-Lying Floor Stretch Left',30),T('Side-Lying Floor Stretch Right',30),R('Arm Scissors',26),R('Rhomboid Pulls',10),R('Side Arm Raise',12),R('Knee Push-Ups',10),T('Cat Cow Pose',30),R('Prone Triceps Push Ups',14),R('Reclined Rhomboid Squeezes',12),R('Prone Triceps Push Ups',12),R('Reclined Rhomboid Squeezes',10),T("Child's Pose",30)]}
+];
+
+/* ---------- geometry ---------- */
+const ang=(a,b,c)=>{const ux=a.x-b.x,uy=a.y-b.y,vx=c.x-b.x,vy=c.y-b.y;return Math.abs(Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy)*180/Math.PI)};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+const elbow=(p,s)=>ang(p[11+s],p[13+s],p[15+s]);
+const hipA=(p,s)=>ang(p[11+s],p[23+s],p[25+s]);
+const lineA=(p,s,knee)=>ang(p[11+s],p[23+s],p[(knee?25:27)+s]);
+const kneeA=(p,s)=>ang(p[23+s],p[25+s],p[27+s]);
+const armA=(p,s)=>ang(p[23+s],p[11+s],p[13+s]);
+const torso=p=>dist(mid(p[11],p[12]),mid(p[23],p[24]))||1e-3;
+const shw=p=>Math.max(dist(p[11],p[12]),torso(p)*.35);
+const both=f=>p=>(f(p,0)+f(p,1))/2;
+
+/* ---------- form checks: return [good?, message] ---------- */
+const lineForm=knee=>(p,s)=>lineA(p,s,knee)>150?[1,'Body in a straight line, nice']:[0,'Keep your hips in line with your shoulders'];
+const plank=(p,s)=>{const sh=p[11+s],hip=p[23+s],an=p[27+s];if(ang(sh,hip,an)>=163)return[1,'Straight line, hold it'];
+ const t=(hip.x-sh.x)/((an.x-sh.x)||1e-3),ly=sh.y+t*(an.y-sh.y);
+ return hip.y>ly?[0,'Hips sagging. Tighten your core and lift them a little']:[0,'Hips too high. Lower them into a straight line']};
+const cobra=(p,s)=>{const tl=torso(p);
+ if((p[23+s].y-p[11+s].y)/tl<.45)return[0,'Lift your chest a bit higher'];
+ if(Math.abs(p[23+s].y-p[25+s].y)/tl>.4)return[0,'Keep your hips on the floor'];
+ return[1,'Good arch. Relax your shoulders down']};
+const child=(p,s)=>{if(hipA(p,s)>75)return[0,'Sit your hips back toward your heels'];
+ if(armA(p,s)<120)return[0,'Reach your arms forward'];return[1,'Good. Breathe slowly']};
+const chest=p=>{const a=[armA(p,0),armA(p,1)];if(a.some(x=>x<65))return[0,'Raise your elbows to shoulder height'];
+ if(a.some(x=>x>125))return[0,'Lower your elbows to shoulder height'];return[1,'Good. Gently lean forward']};
+const catcow=(p,s)=>{const tl=torso(p);if(Math.abs(p[15+s].x-p[11+s].x)/tl>.35)return[0,'Put your hands under your shoulders'];
+ if(Math.abs(p[25+s].x-p[23+s].x)/tl>.35)return[0,'Put your knees under your hips'];return[1,'Good. Move slowly with your breath']};
+const calm=()=>[1,'Breathe and hold'];
+const longArms=p=>Math.min(elbow(p,0),elbow(p,1))>140?[1,'Arms long, good']:[0,'Keep your arms straighter'];
+
+/* ---------- exercise library ----------
+   counters: th = threshold (act/rest), alt = alternating sides, ad = adapts to your range */
+const PUSH={view:'side',tip:'Phone on the floor, side-on, about 2 m away',need:[11,13,15,23]};
+const EX={
+ pushups:{...PUSH,name:'Push-Ups',c:{t:'th',m:elbow,act:100,rest:145},form:lineForm(0)},
+ kneepushups:{...PUSH,name:'Knee Push-Ups',c:{t:'th',m:elbow,act:100,rest:145},form:lineForm(1)},
+ inclinepushups:{...PUSH,name:'Incline Push-Ups',c:{t:'th',m:elbow,act:110,rest:145},form:lineForm(0)},
+ widearmpushups:{...PUSH,name:'Wide Arm Push-Ups',c:{t:'th',m:elbow,act:110,rest:145},form:lineForm(0)},
+ pronetricepspushups:{...PUSH,name:'Prone Triceps Push Ups',c:{t:'ad',m:elbow,hi:1,min:35}},
+ legraises:{view:'side',name:'Leg Raises',tip:'Lie side-on to the camera, whole body in view',need:[11,23,25,27],c:{t:'th',m:(p,s)=>lineA(p,s),act:125,rest:155},form:(p,s)=>kneeA(p,s)>145?[1,'Legs straight, nice']:[0,'Try to keep your legs straighter']},
+ abdominalcrunches:{view:'side',name:'Abdominal Crunches',tip:'Lie side-on to the camera',need:[11,23,25],c:{t:'ad',m:hipA,hi:0,min:10}},
+ russiantwist:{view:'front',name:'Russian Twist',tip:'Sit facing the camera. Each side counts as one',need:[11,15,23],c:{t:'alt',m:p=>(mid(p[15],p[16]).x-mid(p[23],p[24]).x)/shw(p),th:.35}},
+ mountainclimber:{view:'side',name:'Mountain Climber',tip:'Side-on in plank. Each knee counts as one',need:[11,23,25],c:{t:'th',m:p=>Math.min(hipA(p,0),hipA(p,1)),act:100,rest:135}},
+ heeltouch:{view:'front',name:'Heel Touch',tip:'Lie with feet toward the camera. Each side counts as one',need:[11,15,27],c:{t:'alt',m:p=>(dist(p[15],p[27])-dist(p[16],p[28]))/torso(p),th:.15}},
+ armraises:{view:'front',name:'Arm Raises',tip:'Stand facing the camera, whole body in view',need:[11,13,23],c:{t:'th',m:both(armA),act:150,rest:60},form:longArms},
+ sidearmraise:{view:'front',name:'Side Arm Raise',tip:'Stand facing the camera',need:[11,13,23],c:{t:'th',m:both(armA),act:75,rest:35},form:longArms},
+ rhomboidpulls:{view:'front',name:'Rhomboid Pulls',tip:'Stand facing the camera',need:[11,13,15],c:{t:'ad',m:p=>dist(p[13],p[14])/shw(p),hi:1,min:.25}},
+ armscissors:{view:'front',name:'Arm Scissors',tip:'Stand facing the camera. Each cross counts as one',need:[11,15],c:{t:'th',m:p=>Math.abs(p[15].x-p[16].x)/shw(p),act:.45,rest:1.1}},
+ inchworms:{view:'side',name:'Inchworms',tip:'Side-on, step back so there is room to walk out',need:[11,15,27],c:{t:'ad',m:p=>dist(mid(p[15],p[16]),mid(p[27],p[28]))/torso(p),hi:1,min:.8}},
+ reclinedrhomboidsqueezes:{view:'side',name:'Reclined Rhomboid Squeezes',tip:'Sit side-on to the camera',need:[11,13,23],c:{t:'ad',m:armA,hi:0,min:15}},
+ jumpingjacks:{view:'front',name:'Jumping Jacks',tip:'Face the camera, whole body in view',need:[11,13,23,27],c:{t:'th',m:both(armA),act:130,rest:60}},
+ plank:{view:'side',name:'Plank',tip:'Phone on the floor, side-on, about 2 m away',need:[11,23,27],hold:plank},
+ cobrastretch:{view:'side',name:'Cobra Stretch',tip:'Lie side-on to the camera',need:[11,23],hold:cobra},
+ childspose:{view:'side',name:"Child's Pose",tip:'Side-on to the camera',need:[11,23,25],hold:child},
+ cheststretch:{view:'front',name:'Chest Stretch',tip:'Face the camera, elbows up in a doorway',need:[11,13],hold:chest},
+ catcowpose:{view:'side',name:'Cat Cow Pose',tip:'On all fours, side-on to the camera',need:[11,15,23,25],hold:catcow},
+ sidelyingfloorstretch:{view:'side',name:'Side-Lying Floor Stretch',tip:'Just relax into it',need:[11,23],hold:calm},
+ spinelumbartwiststretch:{view:'side',name:'Spine Lumbar Twist Stretch',tip:'Just relax into it',need:[11,23],hold:calm}
+};
+const def=n=>{const k=K(n);if(EX[k])return EX[k];let b=null,bl=0;for(const key in EX)if(k.startsWith(key)&&key.length>bl){b=EX[key];bl=key.length}return b};
+const modeOf=it=>{const d=def(it.n);return it.reps!=null?(d&&d.c?'Auto-count':'Tap to count'):(d&&d.hold?'Form check':(d&&d.c?'Timer + count':'Timer'))};
+
+/* ---------- storage ---------- */
+const S0={rest:10,voice:true,cam:'user',strict:false};
+let DB=null;try{DB=JSON.parse(localStorage.getItem('repcam.v1'))}catch(e){}
+if(!DB||!Array.isArray(DB.days))DB={days:JSON.parse(JSON.stringify(DEFAULT))};
+const S=DB.settings=Object.assign({...S0},DB.settings||{});
+const save=()=>{try{localStorage.setItem('repcam.v1',JSON.stringify(DB))}catch(e){}};
+
+const show=id=>document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+
+/* ---------- home ---------- */
+function home(){
+ show('home');
+ $('#days').innerHTML=DB.days.map((d,i)=>{const c=d.items.filter(x=>x.reps!=null&&def(x.n)?.c).length;
+  return `<div class="day"><div><h2>${esc(d.name)}</h2><p>${d.items.length} exercises · ${c} auto-counted</p></div><div class="row"><button class="btn ghost" data-edit="${i}">Edit</button><button class="btn" data-start="${i}">Start</button></div></div>`}).join('');
+ $('#sRest').value=S.rest;$('#sVoice').checked=S.voice;$('#sCam').value=S.cam;$('#sStrict').checked=S.strict;
+}
+$('#sRest').onchange=e=>{S.rest=Math.max(3,Math.min(120,+e.target.value||10));e.target.value=S.rest;save()};
+$('#sVoice').onchange=e=>{S.voice=e.target.checked;save()};
+$('#sCam').onchange=e=>{S.cam=e.target.value;save()};
+$('#sStrict').onchange=e=>{S.strict=e.target.checked;save()};
+$('#addDay').onclick=()=>edit(null);
+$('#days').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.edit!=null)edit(+b.dataset.edit);if(b.dataset.start!=null)start(+b.dataset.start)};
+
+/* ---------- editor ---------- */
+let ed=null,edIdx=null;
+$('#exl').innerHTML=Object.values(EX).map(d=>`<option value="${esc(d.name)}">`).join('');
+function edit(i){edIdx=i;ed=JSON.parse(JSON.stringify(i==null?{name:'Day '+(DB.days.length+1),items:[R('Push-Ups',10)]}:DB.days[i]));
+ $('#edDel').style.display=i==null?'none':'';$('#edName').value=ed.name;show('edit');renderEd();window.scrollTo(0,0)}
+function renderEd(){
+ $('#edList').innerHTML=ed.items.map((it,j)=>{const m=modeOf(it),isR=it.reps!=null;
+  return `<div class="it"><input class="name" list="exl" data-f="n" data-j="${j}" value="${esc(it.n)}" aria-label="Exercise name">
+  <div class="row"><input type="number" min="1" inputmode="numeric" data-f="v" data-j="${j}" value="${isR?it.reps:it.sec}" aria-label="Amount">
+  <select data-f="type" data-j="${j}" aria-label="Unit"><option value="reps"${isR?' selected':''}>reps</option><option value="sec"${isR?'':' selected'}>seconds</option></select>
+  <span class="tag${/Tap|^Timer$/.test(m)?' t':''}">${m}</span></div>
+  <div class="row"><button class="mini" data-mv="-1" data-j="${j}">Move up</button><button class="mini" data-mv="1" data-j="${j}">Move down</button><button class="mini del" data-del="${j}">Remove</button></div></div>`}).join('');
+}
+$('#edList').onchange=e=>{const t=e.target,j=+t.dataset.j,it=ed.items[j];if(!it)return;
+ if(t.dataset.f==='n')it.n=t.value.trim()||'Exercise';
+ if(t.dataset.f==='v'){const v=Math.max(1,+t.value||1);if(it.reps!=null)it.reps=v;else it.sec=v}
+ if(t.dataset.f==='type'){const v=it.reps??it.sec;delete it.reps;delete it.sec;it[t.value==='reps'?'reps':'sec']=v}
+ renderEd()};
+$('#edList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const j=+b.dataset.j;
+ if(b.dataset.mv){const k=j+ +b.dataset.mv;if(k<0||k>=ed.items.length)return;[ed.items[j],ed.items[k]]=[ed.items[k],ed.items[j]]}
+ if(b.dataset.del!=null)ed.items.splice(+b.dataset.del,1);renderEd()};
+$('#edAdd').onclick=()=>{ed.items.push(R('Push-Ups',10));renderEd();setTimeout(()=>$('#edList').lastElementChild?.scrollIntoView({block:'center'}),0)};
+$('#edName').oninput=e=>ed.name=e.target.value;
+$('#edSave').onclick=()=>{ed.name=ed.name.trim()||'My day';if(edIdx==null)DB.days.push(ed);else DB.days[edIdx]=ed;save();home()};
+$('#edBack').onclick=home;
+let delArm=0;$('#edDel').onclick=e=>{if(!delArm){delArm=1;e.target.textContent='Tap again to delete';setTimeout(()=>{delArm=0;e.target.textContent='Delete this day'},3000);return}
+ DB.days.splice(edIdx,1);save();delArm=0;e.target.textContent='Delete this day';home()};
+
+/* ---------- voice ---------- */
+const say=(t,cut)=>{if(!S.voice||!window.speechSynthesis)return;try{if(cut)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.1;speechSynthesis.speak(u)}catch(e){}};
+
+/* ---------- camera + pose ---------- */
+const vid=$('#vid'),cv=$('#cv'),ctx=cv.getContext('2d');
+const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+let lmk=null,stream=null,running=false,lastVT=-1,wakeLock=null;
+const status=t=>$('#status').textContent=t;
+async function loadPose(){
+ status('Loading pose model…');
+ const {PoseLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs');
+ const fs=await FilesetResolver.forVisionTasks(V+'/wasm');
+ const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numPoses:1});
+ try{lmk=await PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){lmk=await PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+}
+async function startCam(){
+ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.cam,width:{ideal:640},height:{ideal:480}}});
+ vid.srcObject=stream;await vid.play();
+ $('#stage').classList.toggle('mir',S.cam==='user');
+}
+function stopAll(){running=false;stream?.getTracks().forEach(t=>t.stop());stream=null;try{wakeLock?.release()}catch(e){}wakeLock=null;try{speechSynthesis.cancel()}catch(e){}}
+const EDGES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function draw(lm){
+ const w=vid.videoWidth,h=vid.videoHeight;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ ctx.clearRect(0,0,w,h);if(!lm)return;
+ ctx.lineWidth=Math.max(3,w/150);ctx.lineCap='round';ctx.strokeStyle=W&&!W.formOk?'#ffb020':'#2ee59d';
+ for(const[a,b]of EDGES){if((lm[a].visibility??1)<.4||(lm[b].visibility??1)<.4)continue;ctx.beginPath();ctx.moveTo(lm[a].x*w,lm[a].y*h);ctx.lineTo(lm[b].x*w,lm[b].y*h);ctx.stroke()}
+ ctx.fillStyle='#fff';for(const i of[0,11,12,13,14,15,16,23,24,25,26,27,28]){if((lm[i].visibility??1)<.4)continue;ctx.beginPath();ctx.arc(lm[i].x*w,lm[i].y*h,Math.max(4,w/110),0,7);ctx.fill()}
+}
+
+/* ---------- workout ---------- */
+let W=null;
+async function start(i){
+ const day=DB.days[i];if(!day||!day.items.length)return;
+ say(' ');
+ W={day,results:[],last:performance.now(),paused:false,formOk:true};
+ show('work');status('Starting camera…');$('#wName').textContent=day.name;$('#wTip').textContent='';$('#wBig').textContent='';$('#wLbl').textContent='';$('#wSub').textContent='';setForm(1,'');
+ try{await startCam()}catch(e){status('Camera not available. Allow camera access for this page (it needs to be opened over https). You can still use Tap to count.')}
+ try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
+ enter(0,8000);
+ running=true;W.last=performance.now();requestAnimationFrame(frame);
+ if(stream&&!lmk){try{await loadPose();status('')}catch(e){status('Could not load the pose model (needs internet). Tap the number to count.')}}
+ else if(stream)status('');
+}
+function enter(idx,ms){
+ const it=W.day.items[idx],d=def(it.n);
+ Object.assign(W,{i:idx,it,d,phase:'ready',remain:ms??S.rest*1000,count:0,cs:{},elapsed:0,spoken:-1,half:0,badSince:0,lastCue:0,formOk:true});
+ $('#wName').textContent=it.n;$('#wTip').textContent=`${idx+1} of ${W.day.items.length}${d?' · '+d.tip:''}`;setForm(1,'');
+ say(`Next: ${it.n}, ${it.reps!=null?it.reps+' reps':it.sec+' seconds'}`);
+}
+function go(){W.phase='go';W.elapsed=0;W.remain=(W.it.sec||0)*1000;W.spoken=-1;W.cs={};say('Go',true)}
+function finish(skipped){
+ if(!W)return;const isR=W.it.reps!=null;
+ W.results.push({n:W.it.n,target:isR?W.it.reps:W.it.sec,got:isR?W.count:Math.round(W.elapsed/1000),unit:isR?'reps':'s',skipped});
+ if(W.i+1<W.day.items.length){if(!skipped)say('Done. Rest.',true);enter(W.i+1)}else end();
+}
+function end(){
+ stopAll();const res=W.results;W=null;show('done');
+ const reps=res.filter(r=>r.unit==='reps').reduce((a,r)=>a+r.got,0);
+ $('#dSub').textContent=`${res.length} exercises · ${reps} reps counted`;
+ $('#dList').innerHTML=res.map(r=>`<div class="r"><span>${esc(r.n)}</span><b class="${r.got>=r.target?'hit':''}">${r.got}${r.unit==='s'?'s':''} / ${r.target}${r.unit==='s'?'s':''}</b></div>`).join('');
+ say('Workout complete. Nice work.',true);
+}
+function addRep(now,manual){
+ if(!W||W.phase!=='go')return;
+ if(!manual){if(now-(W.cs.lt||0)<350)return;W.cs.lt=now}
+ W.count++;const b=$('#wBig');b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),160);
+ if(W.it.reps!=null){if(W.count>=W.it.reps){say(`${W.count}. Done!`,true);W.phase='wait';setTimeout(()=>W&&W.phase==='wait'&&finish(),900)}else say(String(W.count),true)}
+}
+function countStep(c,p,s,now){
+ let v=c.m(p,s);if(!isFinite(v))return;const cs=W.cs;cs.v=cs.v==null?v:cs.v*.5+v*.5;v=cs.v;
+ if(c.t==='th'){const lo=c.act<c.rest,act=lo?v<c.act:v>c.act,rest=lo?v>c.rest:v<c.rest;
+  if(rest)cs.armed=1;if(cs.armed&&!cs.on&&act)cs.on=1;else if(cs.on&&rest){cs.on=0;addRep(now)}}
+ else if(c.t==='alt'){const side=v>c.th?1:v<-c.th?-1:0;if(side&&side!==cs.side){cs.side=side;addRep(now)}}
+ else{const b=cs.buf||(cs.buf=[]);b.push([now,v]);while(now-b[0][0]>4000)b.shift();
+  let mn=Infinity,mx=-Infinity;for(const[,x]of b){if(x<mn)mn=x;if(x>mx)mx=x}
+  const r=mx-mn;if(r<c.min)return;let u=(v-mn)/r;if(!c.hi)u=1-u;
+  if(!cs.on&&u>.75)cs.on=1;else if(cs.on&&u<.3){cs.on=0;addRep(now)}}
+}
+function setForm(g,m,now){
+ W&&(W.formOk=!!g);const f=$('#wForm');if(f.textContent!==m)f.textContent=m;f.classList.toggle('bad',!g);
+ if(!W||!now||W.phase!=='go')return;
+ if(g){W.badSince=0;return}
+ if(!W.badSince)W.badSince=now;
+ if(W.it.sec!=null&&now-W.badSince>2500&&now-W.lastCue>7000){W.lastCue=now;say(m)}
+}
+function process(lm,now){
+ if(!W||W.phase!=='go'||W.paused||!W.d)return;
+ const d=W.d;if(!lm){setForm(0,'Step into view so the camera can see you',now);return}
+ const ar=vid.videoWidth/vid.videoHeight,p=lm.map(q=>({x:q.x*ar,y:q.y,v:q.visibility??1}));
+ const sc=o=>[11,13,15,23,25,27].reduce((a,i)=>a+p[i+o].v,0),s=sc(0)>=sc(1)?0:1;
+ const seen=(d.need||[11,23]).every(i=>(d.view==='front'?Math.min(p[i].v,p[i+1].v):p[i+s].v)>.5);
+ if(!seen){setForm(0,d.view==='front'?'Face the camera and fit your whole body in the frame':'Turn side-on and fit your whole body in the frame',now);return}
+ if(d.c)countStep(d.c,p,s,now);
+ const f=W.it.sec!=null?d.hold:d.form;
+ if(f){const[g,m]=f(p,s);setForm(g,m,now)}else setForm(1,d.c&&W.it.reps!=null?'Tracking you':'',now);
+}
+function tick(now){
+ const dt=Math.min(now-W.last,250);W.last=now;
+ if(!W.paused){
+  if(W.phase==='ready'){W.remain-=dt;const s=Math.ceil(W.remain/1000);if(s<=3&&s>0&&s!==W.spoken){W.spoken=s;say(String(s),true)}if(W.remain<=0)go()}
+  else if(W.phase==='go'&&W.it.sec!=null){
+   const hold=W.d&&W.d.hold;if(!(S.strict&&hold&&!W.formOk)){W.remain-=dt;W.elapsed+=dt}
+   const s=Math.ceil(W.remain/1000);
+   if(W.it.sec>=20&&!W.half&&s<=W.it.sec/2){W.half=1;say('Halfway')}
+   if(s<=3&&s>0&&s!==W.spoken){W.spoken=s;say(String(s),true)}
+   if(W.remain<=0)finish();
+  }else if(W.phase==='go')W.elapsed+=dt;
+ }
+ if(!W)return;
+ const lbl=$('#wLbl'),big=$('#wBig'),sub=$('#wSub');let L='',B='',Sb='';
+ const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+ if(W.phase==='ready'){L=W.i===0?'GET READY':'REST · NEXT UP';B=String(Math.max(0,Math.ceil(W.remain/1000)));Sb=`${W.it.n} · ${W.it.reps!=null?W.it.reps+' reps':W.it.sec+' s'}`}
+ else if(W.it.reps!=null){L=W.d&&W.d.c?'REPS':'TAP TO COUNT';B=`${W.count}<small>/${W.it.reps}</small>`;Sb=W.d&&W.d.c?'Tap the number if it misses one':'No auto-count for this one: tap the number each rep'}
+ else{L='HOLD';B=mmss(W.remain);Sb=W.d&&W.d.c&&W.count?`${W.count} counted`:''}
+ if(W.paused)L='PAUSED';
+ if(lbl.textContent!==L)lbl.textContent=L;if(big.innerHTML!==B)big.innerHTML=B;if(sub.textContent!==Sb)sub.textContent=Sb;
+}
+function frame(now){
+ if(!running||!W)return;requestAnimationFrame(frame);
+ if(lmk&&vid.readyState>=2&&vid.currentTime!==lastVT){lastVT=vid.currentTime;
+  try{const r=lmk.detectForVideo(vid,now),lm=r.landmarks&&r.landmarks[0];draw(lm);process(lm,now)}catch(e){}}
+ if(W)tick(now);
+}
+$('#wBig').onclick=()=>{if(W&&W.phase==='go'&&W.it.reps!=null&&!W.paused)addRep(performance.now(),1)};
+$('#cMinus').onclick=()=>{if(W&&W.count>0)W.count--};
+$('#cPause').onclick=e=>{if(!W)return;W.paused=!W.paused;e.target.textContent=W.paused?'Resume':'Pause';if(W.paused)try{speechSynthesis.cancel()}catch(x){}};
+$('#cSkip').onclick=()=>{if(!W)return;if(W.phase==='ready')go();else finish(true)};
+$('#cPrev').onclick=()=>{if(!W)return;const back=W.phase==='ready'&&W.i>0;if(back)W.results.pop();enter(back?W.i-1:W.i,3000)};
+$('#wClose').onclick=()=>{if(!W)return;W.results.length?end():(stopAll(),W=null,home())};
+$('#dHome').onclick=home;
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&running)try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}});
+
+home();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
